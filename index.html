@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ZOND — Browser 3D</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;touch-action:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Inter,system-ui,Arial,sans-serif}
+canvas{display:block;width:100%;height:100%}#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 8px #000}
+#brand{position:absolute;left:18px;top:15px;font-weight:900;letter-spacing:2px;font-size:15px}#brand small{display:block;font-size:9px;letter-spacing:3px;color:#a9c5d0;margin-top:3px}
+#mission{position:absolute;left:18px;top:72px;background:#07131dcc;border:1px solid #ffffff25;border-radius:10px;padding:10px 13px;font-size:11px;line-height:1.5;max-width:210px}#mission b{color:#8de0c2;letter-spacing:1px}
+#stats{position:absolute;right:16px;top:16px;text-align:right;font-size:11px;color:#d9e7ea}#stats strong{font-size:19px;color:#fff}
+#hint{position:absolute;left:50%;top:18px;transform:translateX(-50%);background:#07131dcc;padding:8px 12px;border-radius:20px;font-size:11px;white-space:nowrap;border:1px solid #ffffff25}
+#controls{position:absolute;inset:0}#stick{position:absolute;left:22px;bottom:25px;width:126px;height:126px;border-radius:50%;background:#c9e6f01b;border:1px solid #ffffff40;pointer-events:auto}
+#nub{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:#d8f3f0aa;border:1px solid #fff8;box-shadow:0 3px 15px #0008}
+.action{position:absolute;right:22px;border:1px solid #ffffff55;background:#07131dbb;color:white;border-radius:50%;width:62px;height:62px;font-weight:800;font-size:10px;letter-spacing:.5px;pointer-events:auto;box-shadow:0 4px 16px #0007}
+#action1{bottom:35px;right:28px}#action2{bottom:108px;right:90px;width:54px;height:54px}#action3{bottom:32px;right:106px;width:48px;height:48px;font-size:9px}
+#map{position:absolute;right:16px;top:80px;width:100px;height:100px;border-radius:12px;background:#07131d99;border:1px solid #ffffff55;overflow:hidden}#map canvas{width:100%;height:100%}
+#toast{position:absolute;left:50%;bottom:175px;transform:translateX(-50%);background:#07131ddd;border:1px solid #ffffff44;border-radius:20px;padding:9px 14px;font-size:11px;opacity:0;transition:opacity .2s}
+#start{position:fixed;inset:0;background:linear-gradient(180deg,#07131dcc,#07131df2);display:flex;align-items:center;justify-content:center;color:white;z-index:5;padding:25px}
+#panel{max-width:380px;text-align:center}#panel h1{font-size:34px;letter-spacing:4px;margin:0 0 8px}#panel p{font-size:13px;line-height:1.6;color:#c1d1d6}
+#play{margin-top:16px;padding:15px 34px;border:0;border-radius:9px;background:#8de0c2;color:#07131d;font-weight:900;letter-spacing:2px;font-size:13px}
+#loading{font-size:10px;color:#8de0c2;letter-spacing:2px;margin-top:18px}@media(min-width:800px){#stick{width:140px;height:140px}#nub{width:54px;height:54px}}
+</style>
+</head>
+<body>
+<div id="hud">
+<div id="brand">ZOND<small>OPEN WORLD // PROTOTYPE 0.1</small></div>
+<div id="mission"><b>СВОБОДНЫЙ РЕЖИМ</b><br>Исследуй квартал. Найди автомобиль и прокатись по городу.</div>
+<div id="stats"><strong id="speed">0</strong> <span>KM/H</span><br><span id="mode">ПЕШКОМ</span></div>
+<div id="hint">WASD / ДЖОЙСТИК — ДВИЖЕНИЕ</div>
+<div id="map"><canvas id="minimap" width="200" height="200"></canvas></div><div id="toast"></div>
+<div id="controls"><div id="stick"><div id="nub"></div></div><button class="action" id="action1">БЕГ / ГАЗ</button><button class="action" id="action2">ПРЫЖОК</button><button class="action" id="action3">E / ВЫЙТИ</button></div>
+</div>
+<div id="start"><div id="panel"><h1>ZOND</h1><p>Небольшой открытый городской район. Исследуй улицы пешком, садись в автомобиль и свободно катайся. Оптимизировано для сенсорного управления.</p><button id="play">ВОЙТИ В ГОРОД</button><div id="loading">ЗАГРУЗКА МИРА • THREE.JS</div></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab3bf);scene.fog=new THREE.Fog(0x9ab3bf,48,180);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,350);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8ecff,0x59604f,1.45));
+const sun=new THREE.DirectionalLight(0xffe4c2,2.4);sun.position.set(-35,55,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=90;sun.shadow.camera.bottom=-90;scene.add(sun);
+const mat=(c,r=.85,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const asphalt=mat(0x30363b),sidewalk=mat(0x777d7d),glass=new THREE.MeshStandardMaterial({color:0x426575,metalness:.55,roughness:.2}),dark=mat(0x171d22),white=mat(0xe3e0d7),green=mat(0x334f3b);
+function box(w,h,d,m,x,y,z,cast=true){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=cast;o.receiveShadow=true;scene.add(o);return o}
+function ground(w,d,m,x,z){return box(w,.25,d,m,x,-.15,z,false)}
+ground(190,190,green,0,0);ground(116,14,asphalt,0,0);ground(14,116,asphalt,0,0);ground(116,12,asphalt,0,38);ground(116,12,asphalt,0,-38);ground(12,116,asphalt,38,0);ground(12,116,asphalt,-38,0);
+for(let z of [-8,8,30,46,-30,-46])box(116,.12,.16,white,0,.01,z,false);for(let x of [-8,8,30,46,-30,-46])box(.16,.12,116,white,x,.01,0,false);
+for(let [x,z,w,d] of [[0,9,116,2],[0,-9,116,2],[9,0,2,116],[-9,0,2,116]])ground(w,d,sidewalk,x,z);
+for(let x=-54;x<=54;x+=4)for(let z of [-9,9])box(3.8,.08,1.8,mat(0x858987),x,.02,z,false);
+const palettes=[0x777d80,0x9a8f80,0x596b73,0xb0a18c,0x64666a,0x8c9893];
+function building(x,z,w,d,h,seed){const body=mat(palettes[seed%palettes.length],.92);box(w,h,d,body,x,h/2,z);box(w+.25,.45,d+.25,mat(0x343b3d),x,h+.18,z,false);const rows=Math.max(2,Math.floor(h/3.2)),cols=Math.max(2,Math.floor(w/2.8));for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){let wx=x-w/2+(q+.5)*w/cols,wy=2+r*2.7;if(wy>h-1)continue;box(Math.min(1.35,w/cols*.62),1.45,.09,glass,wx,wy,z-d/2-.055,false);box(Math.min(1.5,w/cols*.72),.12,.13,dark,wx,wy-.82,z-d/2-.1,false)}if(seed%2===0){box(1.1,.65,.8,mat(0x62696b),x+w*.22,h+.55,z,false);box(.6,.4,.6,mat(0x555d60),x-w*.2,h+.4,z+.4,false)}}
+let seed=0;for(let sx of [-1,1])for(let sz of [-1,1]){let bx=sx*26,bz=sz*26;building(bx,bz,22,22,14+(seed%3)*5,seed++);building(bx+sx*12,bz-sz*2,7,9,8+(seed%3)*3,seed++)}
+for(let [x,z] of [[-13,-13],[13,13],[-13,13],[13,-13]]){box(8,4,7,mat(0x4c5558),x,2,z);box(8.3,.55,7.3,mat(0x252b30),x,4.2,z);box(7.7,1.2,.18,mat(0x233d48),x,2.5,z-3.58);box(8.5,.18,1.3,mat(0x9d5b43),x,4.55,z-3.5)}
+function tree(x,z,s=1){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,2.4*s,7),mat(0x574331));trunk.position.set(x,1.2*s,z);trunk.castShadow=true;scene.add(trunk);let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.35*s,1),mat(0x3e654a));crown.position.set(x,3*s,z);crown.castShadow=true;scene.add(crown)}
+for(let i=-5;i<=5;i++){tree(i*9,13,.8+(i%2)*.12);tree(i*9,-13,.8)}
+function lamp(x,z){box(.13,5,.13,dark,x,2.5,z);box(1.2,.12,.12,dark,x+.5,4.8,z);let bulb=new THREE.Mesh(new THREE.SphereGeometry(.18,8,8),new THREE.MeshBasicMaterial({color:0xffe7b0}));bulb.position.set(x+1,4.7,z);scene.add(bulb)}
+for(let i=-4;i<=4;i++){lamp(i*12,10.5);lamp(i*12,-10.5)}
+function makeCar(color=0x9b2f28){const g=new THREE.Group(),paint=mat(color,.32,.55),tire=mat(0x111315,.95),rim=mat(0x9ba5a8,.3,.8);const chassis=new THREE.Mesh(new THREE.BoxGeometry(2.15,.62,4.1),paint);chassis.position.y=.72;chassis.castShadow=true;g.add(chassis);const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.72,.82,2.05),glass);cabin.position.set(0,1.38,-.15);cabin.castShadow=true;g.add(cabin);const roof=new THREE.Mesh(new THREE.BoxGeometry(1.65,.12,1.8),paint);roof.position.set(0,1.83,-.15);g.add(roof);for(let x of [-1.08,1.08])for(let z of [-1.35,1.35]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.39,.39,.22,16),tire);wh.rotation.z=Math.PI/2;wh.position.set(x,.43,z);wh.castShadow=true;g.add(wh);let hub=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.235,12),rim);hub.rotation.z=Math.PI/2;hub.position.set(x,.43,z);g.add(hub)}for(let x of [-.72,.72]){let l=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.08),mat(0xfff0cf,.3));l.position.set(x,.82,2.08);g.add(l)}g.userData.wheels=[];g.traverse(o=>{if(o.geometry&&o.geometry.type==='CylinderGeometry'&&o.position.y<.5)g.userData.wheels.push(o)});scene.add(g);return g}
+const car=makeCar(0x9d3028);car.position.set(4,0,3);car.rotation.y=Math.PI/2;const car2=makeCar(0x263e60);car2.position.set(-20,0,-4);car2.rotation.y=-Math.PI/2;const car3=makeCar(0xc3a34f);car3.position.set(22,0,45);car3.rotation.y=Math.PI;
+const player=new THREE.Group();const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.72,4,8),mat(0x202c3b));torso.position.y=1.25;torso.castShadow=true;player.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.28,14,12),mat(0xc58f70));head.position.y=2.05;head.castShadow=true;player.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.285,12,8,0,Math.PI*2,0,Math.PI*.52),mat(0x292522));hair.position.y=2.13;player.add(hair);for(let x of [-.22,.22]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.2,.7,.25),mat(0x24272b));leg.position.set(x,.48,0);leg.castShadow=true;player.add(leg)}player.position.set(0,0,18);scene.add(player);
+let inCar=false,speed=0,yaw=0,carYaw=car.rotation.y,joy={x:0,y:0},keys={},jumpV=0,playerY=0;const stick=document.querySelector('#stick'),nub=document.querySelector('#nub');let active=false,center={x:0,y:0};
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);const r=stick.getBoundingClientRect();center={x:r.left+r.width/2,y:r.top+r.height/2};moveJoy(e)});stick.addEventListener('pointermove',e=>{if(active)moveJoy(e)});
+function moveJoy(e){let dx=e.clientX-center.x,dy=e.clientY-center.y,l=Math.hypot(dx,dy),max=43;if(l>max){dx*=max/l;dy*=max/l}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+function release(){active=false;joy.x=joy.y=0;nub.style.transform='translate(0,0)'}stick.addEventListener('pointerup',release);stick.addEventListener('pointercancel',release);
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')toggleCar();if(e.code==='Space')jump()});window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let sprint=false;document.querySelector('#action1').addEventListener('pointerdown',()=>sprint=true);['pointerup','pointercancel','pointerleave'].forEach(ev=>document.querySelector('#action1').addEventListener(ev,()=>sprint=false));document.querySelector('#action2').addEventListener('pointerdown',jump);document.querySelector('#action3').addEventListener('pointerdown',toggleCar);
+function toast(t){let el=document.querySelector('#toast');el.textContent=t;el.style.opacity=1;clearTimeout(el._t);el._t=setTimeout(()=>el.style.opacity=0,1800)}
+function jump(){if(!inCar&&playerY<=.01)jumpV=6.2}
+function toggleCar(){if(!inCar&&player.position.distanceTo(car.position)<4){inCar=true;player.visible=false;toast('Вы сели в автомобиль')}else if(inCar){inCar=false;player.visible=true;player.position.copy(car.position).add(new THREE.Vector3(2,0,0));toast('Вы вышли из автомобиля')}else toast('Подойдите ближе к красному автомобилю')}
+function clampWorld(p){p.x=THREE.MathUtils.clamp(p.x,-55,55);p.z=THREE.MathUtils.clamp(p.z,-55,55)}
+const clock=new THREE.Clock();
+function update(dt){let forward=-(joy.y||0),side=joy.x||0;if(keys.w||keys.arrowup)forward=1;if(keys.s||keys.arrowdown)forward=-1;if(keys.a||keys.arrowleft)side=-1;if(keys.d||keys.arrowright)side=1;
+if(inCar){let throttle=forward,steer=side;if(keys.w)throttle=1;if(keys.s)throttle=-1;speed+=throttle*(sprint?20:13)*dt;speed*=Math.pow(.985,dt*60);speed=THREE.MathUtils.clamp(speed,-12,32);carYaw+=steer*dt*(1.5+Math.abs(speed)*.045)*(speed<0?-1:1);car.rotation.y=carYaw;car.position.x+=Math.sin(carYaw)*speed*dt;car.position.z+=Math.cos(carYaw)*speed*dt;clampWorld(car.position);car.userData.wheels.forEach(w=>w.rotation.x+=speed*dt*2);document.querySelector('#speed').textContent=Math.round(Math.abs(speed)*3.6);document.querySelector('#mode').textContent='АВТОМОБИЛЬ'}
+else{let moving=Math.hypot(forward,side)>.08;if(moving){let target=Math.atan2(side,forward);yaw+=Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))*.15;player.rotation.y=yaw;let v=sprint?7:4.2;player.position.x+=Math.sin(yaw)*v*dt;player.position.z+=Math.cos(yaw)*v*dt;clampWorld(player.position)}jumpV-=15*dt;playerY=Math.max(0,playerY+jumpV*dt);if(playerY===0)jumpV=0;player.position.y=playerY;document.querySelector('#speed').textContent=moving?(sprint?'12':'6'):'0';document.querySelector('#mode').textContent='ПЕШКОМ'}}
+function cameraUpdate(dt){let targetPos,look;if(inCar){let back=new THREE.Vector3(-Math.sin(carYaw)*8,4.2,-Math.cos(carYaw)*8);targetPos=car.position.clone().add(back);look=car.position.clone().add(new THREE.Vector3(0,1.2,0))}else{let back=new THREE.Vector3(-Math.sin(yaw)*6,3.2,-Math.cos(yaw)*6);targetPos=player.position.clone().add(back);look=player.position.clone().add(new THREE.Vector3(0,1.4,0))}camera.position.lerp(targetPos,1-Math.pow(.001,dt));camera.lookAt(look)}
+function minimap(){const c=document.querySelector('#minimap'),ctx=c.getContext('2d');ctx.clearRect(0,0,200,200);ctx.fillStyle='#28383b';ctx.fillRect(0,0,200,200);ctx.fillStyle='#4b5555';ctx.fillRect(0,88,200,24);ctx.fillRect(88,0,24,200);ctx.fillStyle='#87908b';for(let x of [25,145])for(let y of [25,145])ctx.fillRect(x,y,30,30);ctx.fillStyle='#8de0c2';let p=inCar?car.position:player.position;ctx.beginPath();ctx.arc(100+p.x*1.35,100+p.z*1.35,5,0,Math.PI*2);ctx.fill()}
+document.querySelector('#play').addEventListener('click',()=>{document.querySelector('#start').style.display='none';toast('Добро пожаловать в ZOND')});document.querySelector('#hint').textContent='ДЖОЙСТИК — ДВИЖЕНИЕ • E — АВТО';
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);update(dt);cameraUpdate(dt);renderer.render(scene,camera);minimap()}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
