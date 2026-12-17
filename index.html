@@ -105,6 +105,23 @@ const palettes=[0x777d80,0x9a8f80,0x596b73,0xb0a18c,0x64666a,0x8c9893];
 const facade=palettes.map((c,i)=>new THREE.MeshStandardMaterial({map:tex('#'+c.toString(16).padStart(6,'0'),i%3===1?'brick':'wall',40+i),roughness:.95}));const solidColliders=[];
 function building(x,z,w,d,h,seed){solidColliders.push({x,z,hw:w/2+.5,hd:d/2+.5});const body=facade[seed%facade.length];box(w,h,d,body,x,h/2,z);box(w+.25,.45,d+.25,mat(0x343b3d),x,h+.18,z,false);const rows=Math.max(2,Math.floor(h/3.2)),cols=Math.max(2,Math.floor(w/2.8));for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){let wx=x-w/2+(q+.5)*w/cols,wy=2+r*2.7;if(wy>h-1)continue;box(Math.min(1.55,w/cols*.72),1.72,.12,dark,wx,wy,z-d/2-.09,false);box(Math.min(1.35,w/cols*.62),1.48,.06,glass,wx,wy,z-d/2-.17,false);box(Math.min(1.62,w/cols*.76),.13,.22,white,wx,wy-.91,z-d/2-.16,false);box(.055,1.5,.07,mat(0x9aa3a3,.45,.45),wx,wy,z-d/2-.22,false)}if(seed%2===0){box(1.1,.65,.8,mat(0x62696b),x+w*.22,h+.55,z,false);box(.6,.4,.6,mat(0x555d60),x-w*.2,h+.4,z+.4,false)}}
 let seed=0;for(let sx of [-1,1])for(let sz of [-1,1]){let bx=sx*26,bz=sz*26;building(bx,bz,22,22,14+(seed%3)*5,seed++);building(bx+sx*12,bz-sz*2,7,9,8+(seed%3)*3,seed++)}
+// Дополнительная застройка на внешних улицах: магазины, кафе, апартаменты и прибрежные дома.
+const townLots=[
+ [-51,-22,11,13,10],[-51,-7,10,12,8],[-51,17,12,14,12],[-51,52,10,11,8],
+ [51,-22,11,13,11],[51,-7,10,12,9],[51,17,12,14,13],[51,52,10,11,8],
+ [-23,-51,12,10,8],[-7,-51,11,10,10],[17,-51,12,10,9],[23,51,12,10,10],
+ [-23,51,12,10,9],[-7,51,11,10,8],[17,51,12,10,11],
+ [-51,-51,10,10,7],[51,-51,10,10,8],[-51,51,10,10,7]
+];
+for(const [x,z,w,d,h] of townLots)building(x,z,w,d,h,seed++);
+// Входные группы и вывески у части коммерческих зданий.
+const signMats=[mat(0xe4b65d),mat(0x5ca7a1),mat(0xc96f58),mat(0xe4e0ce)];
+for(const [i,[x,z,w,d,h]] of townLots.entries()){
+ if(i%3!==0)continue;
+ box(Math.min(w-1,7),.7,.18,signMats[i%signMats.length],x,h*.48,z-d/2-.23,false);
+ box(1.15,2.1,.16,glass,x-w*.28,h*.19,z-d/2-.24,false);
+ box(1.15,2.1,.16,glass,x+w*.28,h*.19,z-d/2-.24,false);
+}
 for(let [x,z] of [[-13,-13],[13,13],[-13,13],[13,-13]]){box(8,4,7,mat(0x4c5558),x,2,z);box(8.3,.55,7.3,mat(0x252b30),x,4.2,z);box(7.7,1.2,.18,mat(0x233d48),x,2.5,z-3.58);box(8.5,.18,1.3,mat(0x9d5b43),x,4.55,z-3.5)}
 function tree(x,z,s=1){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.25*s,2.4*s,7),mat(0x574331));trunk.position.set(x,1.2*s,z);trunk.castShadow=true;scene.add(trunk);let crown=new THREE.Mesh(new THREE.IcosahedronGeometry(1.35*s,1),mat(0x3e654a));crown.position.set(x,3*s,z);crown.castShadow=true;scene.add(crown)}
 for(let i=-5;i<=5;i++){tree(i*9,13,.8+(i%2)*.12);tree(i*9,-13,.8)}
